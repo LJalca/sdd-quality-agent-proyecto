@@ -1,0 +1,10 @@
+rpescado:
+  peso:
+    min-kg: 0.5
+    max-kg: 200
+    atipico-min-kg: 1.0
+    atipico-max-kg: 150.0
+  turno:
+    manana-inicio: "06:00"
+    tarde-inicio: "14:00"
+    noche-inicio: "22:00"

@@ -1,0 +1,13 @@
+spring:
+  config:
+    import: optional:classpath:config/rpescado.yaml
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/schema.sql
+      data-locations: classpath:db/data.sql
+
+spring.jpa:
+  hibernate:
+    ddl-auto: validate
+  defer-datasource-initialization: true

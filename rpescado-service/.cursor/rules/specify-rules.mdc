@@ -1,0 +1,52 @@
+---
+alwaysApply: true
+---
+
+<!-- SPECKIT START -->
+# rpescado-service — Contexto de desarrollo
+
+**Constitución**: `.specify/memory/constitution.md` (v1.0.0) — autoridad máxima.
+
+**Feature activa**: US-01 Registro digital de peso por caja  
+**Plan**: [`specs/001-registro-peso-caja/plan.md`](specs/001-registro-peso-caja/plan.md)  
+**Spec**: [`specs/001-registro-peso-caja/spec.md`](specs/001-registro-peso-caja/spec.md)  
+**Contrato OpenAPI (canónico)**: [`src/main/resources/openapi/recepcion-api.yaml`](src/main/resources/openapi/recepcion-api.yaml)
+
+## Resources (esquemas y datos precargados)
+
+| Ruta | Contenido |
+|------|-----------|
+| `src/main/resources/openapi/recepcion-api.yaml` | Contrato API — input openapi-generator |
+| `src/main/resources/db/schema.sql` | DDL tablas recepción |
+| `src/main/resources/db/data.sql` | Datos demo (perfil `dev`) |
+| `src/main/resources/config/rpescado.yaml` | Defaults peso/turno |
+
+## Principios obligatorios
+
+1. **Arquitectura Limpia**: `domain` → `application` → `infrastructure` → `api`
+2. **Pruebas BDD**: unitarias, integración y funcionales (Given-When-Then)
+3. **SOLID, YAGNI, DRY**
+4. **API First**: OpenAPI en resources + openapi-generator
+5. **JaCoCo**: cobertura por clase > 80%, global ≥ 80%
+
+## Endpoints US-01
+
+| Method | Path |
+|--------|------|
+| POST | `/api/v1/descargas` |
+| GET | `/api/v1/descargas/{descargaId}` |
+| PATCH | `/api/v1/descargas/{descargaId}/finalizar` |
+| POST | `/api/v1/descargas/{descargaId}/registros-peso` |
+| GET | `/api/v1/descargas/{descargaId}/registros-peso` |
+
+## Comandos útiles
+
+```bash
+./gradlew openApiGenerate compileJava
+./gradlew bootRun                          # perfil dev (data precargada)
+./gradlew test -Dspring.profiles.active=test
+./gradlew jacocoTestCoverageVerification
+```
+
+Validación E2E: [`specs/001-registro-peso-caja/quickstart.md`](specs/001-registro-peso-caja/quickstart.md)
+<!-- SPECKIT END -->

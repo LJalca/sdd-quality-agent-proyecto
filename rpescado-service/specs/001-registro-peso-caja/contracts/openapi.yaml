@@ -1,0 +1,304 @@
+openapi: 3.0.3
+info:
+  title: rpescado-service — Recepción de materia prima
+  description: |
+    API para gestión de descarga de camiones y registro digital de peso por caja (US-01).
+  version: 1.0.0
+  contact:
+    name: UPS — rpescado-service
+
+servers:
+  - url: http://localhost:8080
+    description: Desarrollo local
+
+tags:
+  - name: descargas
+    description: Sesiones de descarga de camión
+  - name: registros-peso
+    description: Registro digital de peso por caja
+
+paths:
+  /api/v1/descargas:
+    post:
+      tags: [descargas]
+      operationId: iniciarDescarga
+      summary: Iniciar sesión de descarga de camión
+      description: Crea una descarga en estado ACTIVA. Requerido antes de registrar pesos.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IniciarDescargaRequest'
+            example:
+              identificadorCamion: "ABC-123"
+              operadorId: "op.recepcion.01"
+      responses:
+        '201':
+          description: Descarga iniciada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DescargaResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/v1/descargas/{descargaId}:
+    get:
+      tags: [descargas]
+      operationId: obtenerDescarga
+      summary: Obtener descarga por ID
+      parameters:
+        - $ref: '#/components/parameters/DescargaId'
+      responses:
+        '200':
+          description: Descarga encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DescargaResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/descargas/{descargaId}/finalizar:
+    patch:
+      tags: [descargas]
+      operationId: finalizarDescarga
+      summary: Finalizar sesión de descarga
+      description: |
+        Transiciona la descarga de ACTIVA a FINALIZADA. Permite probar el edge case
+        DESCARGA_NO_ACTIVA y cerrar la sesión operativa.
+      parameters:
+        - $ref: '#/components/parameters/DescargaId'
+      responses:
+        '200':
+          description: Descarga finalizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DescargaResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: La descarga ya está finalizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/descargas/{descargaId}/registros-peso:
+    get:
+      tags: [registros-peso]
+      operationId: listarRegistrosPeso
+      summary: Listar registros de peso de una descarga
+      description: Retorna todos los registros de cajas de la descarga (FR-007).
+      parameters:
+        - $ref: '#/components/parameters/DescargaId'
+      responses:
+        '200':
+          description: Lista de registros
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistroPesoListResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    post:
+      tags: [registros-peso]
+      operationId: registrarPesoCaja
+      summary: Registrar peso de una caja
+      description: |
+        Registra el peso de una caja en una descarga activa.
+        Persiste fecha, turno y número de caja automáticamente (FR-001, FR-002).
+      parameters:
+        - $ref: '#/components/parameters/DescargaId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrarPesoRequest'
+            examples:
+              normal:
+                summary: Registro estándar
+                value:
+                  numeroCaja: 1
+                  pesoKg: 25.5
+                  operadorId: "op.recepcion.01"
+              atipico:
+                summary: Peso atípico con confirmación
+                value:
+                  numeroCaja: 2
+                  pesoKg: 0.8
+                  operadorId: "op.recepcion.01"
+                  confirmarAtipico: true
+      responses:
+        '201':
+          description: Registro creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistroPesoResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+components:
+  parameters:
+    DescargaId:
+      name: descargaId
+      in: path
+      required: true
+      description: UUID de la descarga
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    TurnoOperativo:
+      type: string
+      enum: [MANANA, TARDE, NOCHE]
+      description: Turno operativo de planta
+
+    EstadoDescarga:
+      type: string
+      enum: [ACTIVA, FINALIZADA]
+
+    IniciarDescargaRequest:
+      type: object
+      required: [identificadorCamion, operadorId]
+      properties:
+        identificadorCamion:
+          type: string
+          minLength: 1
+          maxLength: 50
+          example: "ABC-123"
+        operadorId:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: "op.recepcion.01"
+
+    DescargaResponse:
+      type: object
+      required: [id, identificadorCamion, fechaInicio, turno, estado, operadorInicio]
+      properties:
+        id:
+          type: string
+          format: uuid
+        identificadorCamion:
+          type: string
+        fechaInicio:
+          type: string
+          format: date-time
+        turno:
+          $ref: '#/components/schemas/TurnoOperativo'
+        estado:
+          $ref: '#/components/schemas/EstadoDescarga'
+        operadorInicio:
+          type: string
+
+    RegistrarPesoRequest:
+      type: object
+      required: [numeroCaja, pesoKg, operadorId]
+      properties:
+        numeroCaja:
+          type: integer
+          minimum: 1
+          description: Número secuencial de caja en la descarga
+          example: 1
+        pesoKg:
+          type: number
+          format: double
+          exclusiveMinimum: 0
+          description: Peso en kilogramos
+          example: 25.5
+        operadorId:
+          type: string
+          minLength: 1
+          maxLength: 100
+        confirmarAtipico:
+          type: boolean
+          default: false
+          description: Requerido true para pesos atípicos fuera del rango habitual
+
+    RegistroPesoResponse:
+      type: object
+      required: [id, descargaId, numeroCaja, pesoKg, fechaRegistro, turno, operadorId]
+      properties:
+        id:
+          type: string
+          format: uuid
+        descargaId:
+          type: string
+          format: uuid
+        numeroCaja:
+          type: integer
+        pesoKg:
+          type: number
+          format: double
+        fechaRegistro:
+          type: string
+          format: date-time
+        turno:
+          $ref: '#/components/schemas/TurnoOperativo'
+        operadorId:
+          type: string
+
+    RegistroPesoListResponse:
+      type: object
+      required: [descargaId, registros, total]
+      properties:
+        descargaId:
+          type: string
+          format: uuid
+        total:
+          type: integer
+          description: Cantidad de registros
+        registros:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegistroPesoResponse'
+
+    ErrorResponse:
+      type: object
+      required: [codigo, mensaje]
+      properties:
+        codigo:
+          type: string
+          example: PESO_INVALIDO
+        mensaje:
+          type: string
+          example: El peso debe ser mayor que cero
+
+  responses:
+    BadRequest:
+      description: Solicitud inválida
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Recurso no encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: Conflicto de estado o duplicado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnprocessableEntity:
+      description: Entidad no procesable (p. ej. peso atípico sin confirmación)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

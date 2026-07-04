@@ -1,0 +1,2 @@
+spring.application.name=rpescado-service
+spring.profiles.default=dev

@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "semgrep": {
+      "command": "uvx",
+      "args": ["semgrep-mcp"],
+      "env": {
+        "SEMGREP_APP_TOKEN": "16f435c419d3325aadc5521e02a73f1f2e77d760cc9b1090f68a86bd71b2b929"
+      }
+    }
+  }
+}
